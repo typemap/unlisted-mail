@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal permissions for the main window: custom title bar controls, events, file dialogs, help links.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://support.google.com/*" },
+        { "url": "https://support.microsoft.com/*" },
+        { "url": "https://help.yahoo.com/*" },
+        { "url": "https://support.apple.com/*" },
+        { "url": "https://www.fastmail.help/*" }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,12 @@
 # unlisted mail
 
-A self-hostable web mail stack: a React mail client, a small API on Cloudflare Workers, and the
+Two things live in this repository:
+
+- **unlisted Mail for Windows** (`apps/desktop`): a desktop mail client in Rust + Tauri for Gmail, any IMAP/SMTP
+  provider and unlisted addresses. [Download the latest release](https://github.com/typemap/unlisted-mail/releases/latest).
+- **The hosted mail service**: a self-hostable web mail stack, described below.
+
+The web mail stack is a React mail client, a small API on Cloudflare Workers, and the
 [Stalwart](https://stalw.art) mail server on a VPS. The browser never talks to the mail server directly and never holds a
 mail server credential. Every JMAP call goes through the API, which checks it against an allowlist before passing it on.
 
@@ -39,6 +45,39 @@ What is implemented today:
 
 Not provided: stored mail is neither end-to-end encrypted nor encrypted at rest by this stack. Stalwart, and so the
 server operator, can read stored mail. `docs/THREAT_MODEL.md` lists what each component can see.
+
+## Desktop app
+
+`apps/desktop` is a Windows mail client built with [Tauri 2](https://tauri.app). The mail engine is Rust; the UI is React
+in the same design language as the web client. Design notes and the UI/engine contract are in `docs/DESKTOP.md`.
+
+What it does:
+
+- Several accounts side by side with a unified inbox: Gmail (**Sign in with Google**, OAuth 2.0 + PKCE in the system
+  browser, IMAP/SMTP with XOAUTH2), any IMAP/SMTP provider (settings found from the address: built-in presets,
+  `autoconfig.<domain>`, the Mozilla ISPDB), and unlisted addresses (signs in to the hosted API like the web client and
+  syncs over JMAP, so the server's send limits still apply).
+- IMAP IDLE and server-sent events for new mail, offline reading, local full-text search, drafts, attachments, threads.
+- Mail is stored locally in a SQLite image encrypted with XChaCha20-Poly1305; the key, passwords and OAuth refresh tokens
+  live in Windows Credential Manager. No telemetry.
+- HTML mail is sanitized in Rust (ammonia) and shown in a sandboxed frame; remote images are blocked until allowed; links
+  open in the system browser after a confirmation.
+
+Build it (Windows, Rust stable with the MSVC toolchain, WebView2, Node and pnpm as below):
+
+```sh
+pnpm install
+pnpm --filter @pm/desktop dev:mock      # UI only, in a browser, with an in-memory fake engine
+pnpm --filter @pm/desktop tauri dev     # the real app
+pnpm --filter @pm/desktop tauri build   # installer in apps/desktop/src-tauri/target/release/bundle/nsis
+cd apps/desktop/src-tauri && cargo test # engine tests (the IMAP integration test is #[ignore]d: it needs GreenMail)
+```
+
+**Google and Microsoft sign-in** need your own OAuth client ids. Copy
+`apps/desktop/src-tauri/oauth-clients.example.json` to `oauth-clients.local.json` (gitignored) and fill in a Google
+"Desktop app" client (scope `https://mail.google.com/`) and/or a Microsoft app registration. Without them the app still
+works with IMAP accounts (password or app password) and unlisted accounts, and the Google/Microsoft buttons are hidden.
+An unverified Google app shows Google's "unverified app" screen on first sign-in and is limited to 100 users.
 
 ## Architecture
 
@@ -79,6 +118,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/API_MAIL.
 | Path | Contents |
 |---|---|
 | `apps/web` | React + Vite mail client (JMAP client, sanitizer, UI); Playwright tests in `apps/web/e2e` |
+| `apps/desktop` | Desktop client: Rust core in `apps/desktop/src-tauri` (IMAP/SMTP, JMAP over the API, OAuth, encrypted local store), React UI in `apps/desktop/src` |
 | `apps/worker` | Cloudflare Worker: Hono app, routes under `/api/v1`, middleware (CSRF, sessions, limits, security headers) |
 | `packages/auth` | Password hashing, sessions, TOTP, recovery codes, rate limits, registration (proof of work, usernames, phrase) |
 | `packages/mail` | Stalwart provisioning client, JMAP gateway rules, send guards, domain/mailbox/alias services |
