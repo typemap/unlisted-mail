@@ -1,0 +1,53 @@
+{
+  "name": "private-mail",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "pnpm -r --if-present run typecheck && tsc -p tests/tsconfig.json && tsc -p scripts/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @pm/database db:generate",
+    "db:migrate": "pnpm --filter @pm/database db:migrate",
+    "infra:up": "node infrastructure/infra.mjs up",
+    "infra:down": "node infrastructure/infra.mjs down",
+    "infra:ps": "node infrastructure/infra.mjs ps",
+    "infra:bootstrap": "node infrastructure/infra.mjs bootstrap",
+    "infra:unban": "node infrastructure/infra.mjs unban",
+    "infra:reset": "node infrastructure/infra.mjs reset",
+    "infra:worker": "node infrastructure/infra.mjs worker",
+    "infra:spike": "node --env-file=.dev.vars --env-file=infrastructure/.secrets/dev-admin.env infrastructure/stalwart/spike.mjs",
+    "admin:create": "tsx --env-file-if-exists=infrastructure/.secrets/dev-admin.env scripts/admin.ts create",
+    "admin:reset-password": "tsx --env-file-if-exists=infrastructure/.secrets/dev-admin.env scripts/admin.ts reset-password",
+    "admin:aliases-apply": "tsx scripts/admin-mail.ts aliases-apply",
+    "admin:catch-all": "tsx scripts/admin-mail.ts catch-all",
+    "admin:key-audit": "tsx scripts/admin-mail.ts key-audit",
+    "admin:repair-mailbox": "tsx scripts/admin-mail.ts repair-mailbox",
+    "admin:seed-local": "tsx --env-file-if-exists=.dev.vars --env-file-if-exists=infrastructure/.secrets/dev-admin.env scripts/seed-local.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@pm/auth": "workspace:*",
+    "@pm/database": "workspace:*",
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "nodemailer": "^10.6.6",
+    "openpgp": "^6.3.3",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "license": "AGPL-3.0-only"
+}

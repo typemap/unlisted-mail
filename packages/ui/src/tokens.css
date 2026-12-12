@@ -1,0 +1,125 @@
+/* @pm/ui design tokens. Dark (the unlisted navy look) is the primary and default theme; see ../DESIGN_TOKENS.md.
+   Theme: <html data-theme="dark|light">; absent = dark. Palette mirrors the unlisted site:
+   neutrals at hue 218, accent = the mail tool's mint (hue 158). */
+
+:root {
+  /* Type: self-hosted Hanken Grotesk (UI) and Geist Mono (labels, dates, sizes). */
+  --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13: default UI size */
+  --text-base: 0.9375rem; /* 15: reading */
+  --text-lg: 1.0625rem; /* 17 */
+  --text-xl: 1.25rem; /* 20: largest heading */
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* Spacing, 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Radii: soft, like the site (10px buttons, 14px cards, 18px frame) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-frame: 18px;
+
+  /* Motion: the site's easing */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* Layout defaults */
+  --size-sidebar: 232px;
+  --size-list: 360px;
+  --size-statusbar: 30px;
+  --frame-thickness: 10px;
+}
+
+/* Dark (primary, default): same numbers as the site (--nh 218). */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-frame: hsl(218 30% 8.4%);
+  --bg-app: hsl(218 28% 5%);
+  --bg-sidebar: hsl(218 28% 5%);
+  --bg-surface: hsl(218 26% 6.6%);
+  --bg-raised: hsl(218 24% 9.5%);
+  --bg-hover: hsl(218 26% 10.5%);
+  --bg-active: hsl(218 26% 14%);
+  --border-subtle: hsl(218 30% 85% / 0.08);
+  --border-strong: hsl(218 30% 85% / 0.15);
+  --text-primary: hsl(218 22% 93%);
+  --text-secondary: hsl(218 11% 70%);
+  --text-tertiary: hsl(218 9% 60%);
+  --text-disabled: hsl(218 8% 44%);
+  --accent: hsl(158 62% 68%);
+  --accent-hover: hsl(158 66% 76%);
+  --accent-fg: hsl(158 50% 7%);
+  --accent-subtle: hsl(158 40% 17%);
+  --accent-glow: hsl(158 70% 52% / 0.2);
+  --focus-ring: hsl(158 72% 71%);
+  /* Security states. Colour is never the only signal: pair with icon + label. */
+  --sec-transport: oklch(0.8 0.13 78); /* amber: weakest */
+  --sec-transport-bg: oklch(0.27 0.045 78);
+  --sec-rest: oklch(0.78 0.09 215); /* cyan */
+  --sec-rest-bg: oklch(0.26 0.035 215);
+  --sec-e2e: oklch(0.8 0.14 152); /* green: strongest */
+  --sec-e2e-bg: oklch(0.26 0.045 152);
+  --danger: hsl(5 82% 70%);
+}
+
+/* Light (secondary, opt-in via data-theme="light" only) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-frame: hsl(218 20% 92%);
+  --bg-app: hsl(218 25% 97%);
+  --bg-sidebar: hsl(218 25% 95%);
+  --bg-surface: hsl(0 0% 100%);
+  --bg-raised: hsl(0 0% 100%);
+  --bg-hover: hsl(218 22% 93%);
+  --bg-active: hsl(218 22% 89%);
+  --border-subtle: hsl(218 25% 20% / 0.1);
+  --border-strong: hsl(218 25% 20% / 0.22);
+  --text-primary: hsl(218 30% 12%);
+  --text-secondary: hsl(218 15% 32%);
+  --text-tertiary: hsl(218 12% 40%);
+  --text-disabled: hsl(218 8% 58%);
+  --accent: hsl(158 70% 24%);
+  --accent-hover: hsl(158 72% 19%);
+  --accent-fg: hsl(0 0% 100%);
+  --accent-subtle: hsl(158 50% 88%);
+  --accent-glow: hsl(158 60% 40% / 0.15);
+  --focus-ring: hsl(158 72% 26%);
+  --sec-transport: oklch(0.5 0.12 65);
+  --sec-transport-bg: oklch(0.95 0.045 80);
+  --sec-rest: oklch(0.47 0.09 215);
+  --sec-rest-bg: oklch(0.94 0.03 215);
+  --sec-e2e: oklch(0.45 0.11 152);
+  --sec-e2e-bg: oklch(0.94 0.04 152);
+  --danger: hsl(5 70% 40%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-slow: 0.01ms;
+  }
+}
+
+/* Shared focus ring */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

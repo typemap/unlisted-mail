@@ -1,0 +1,17 @@
+node_modules/
+dist/
+apps/web/dist-embed/
+.wrangler/
+.env
+.env.*
+.dev.vars
+infrastructure/.secrets/
+*.log
+test-results/
+playwright-report/
+
+# Local env (extra)
+.env.local
+*.tsbuildinfo
+!.env.example
+apps/web/test-results/

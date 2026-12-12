@@ -1,0 +1,64 @@
+# Public front door of the production mail host (deployed to /opt/private-mail/Caddyfile, see README.md).
+#
+# * 443: TLS for mx.example.net (Caddy's own ACME certificate, TLS-ALPN-01 on 443 only). Only /jmap/* and /healthz/live are
+#   forwarded, and only to the gateway container, which demands the X-PM-Gateway secret. Everything else is a bare 404:
+#   Stalwart's web admin (/admin, /account, /login), management REST (/api), /.well-known, /metrics ... are not reachable.
+# * 80: only the ACME HTTP-01 challenge path is forwarded to Stalwart (Stalwart keeps its OWN certificate for SMTP 25/465/587
+#   and renews it with HTTP-01 through this path). Everything else on 80 is a bare 404 (no redirect, nothing to probe).
+# SMTP (25, 465, 587) is published by Stalwart directly and never touches this file.
+{
+	email {$ACME_CONTACT}
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+	log {
+		level WARN
+		output stderr
+	}
+}
+
+http:// {
+	handle /.well-known/acme-challenge/* {
+		reverse_proxy stalwart:8080
+	}
+	handle {
+		respond 404
+	}
+}
+
+{$MAIL_HOSTNAME} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control "no-store"
+	}
+
+	request_body {
+		max_size 64MB
+	}
+
+	@worker path /healthz/live /jmap/* /internal/argon2/hash /internal/argon2/verify
+	handle @worker {
+		reverse_proxy gateway:8081 {
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

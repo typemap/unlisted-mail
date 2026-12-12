@@ -1,0 +1,21 @@
+{
+  "name": "@pm/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "node --env-file-if-exists=../../.dev.vars --env-file-if-exists=../../infrastructure/.secrets/dev-admin.env ./node_modules/drizzle-kit/bin.cjs generate --name init",
+    "db:migrate": "node --env-file-if-exists=../../.dev.vars --env-file-if-exists=../../infrastructure/.secrets/dev-admin.env ./node_modules/drizzle-kit/bin.cjs migrate"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "drizzle-kit": "^0.31.11"
+  }
+}

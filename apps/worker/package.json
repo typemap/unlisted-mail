@@ -1,0 +1,24 @@
+{
+  "name": "@pm/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev --config ../../wrangler.jsonc",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pm/auth": "workspace:*",
+    "@pm/database": "workspace:*",
+    "@pm/mail": "workspace:*",
+    "hono": "^5.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "wrangler": "^4.173.1"
+  }
+}

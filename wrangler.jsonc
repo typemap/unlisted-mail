@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "private-mail-api",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": { "ip": "127.0.0.1", "port": 8787, "local_protocol": "http" },
+  // Non-secret vars only. Secrets (DATABASE_URL, STALWART_*, CREDENTIAL_WRAP_KEY) go in ./.dev.vars (next to this file, gitignored).
+  "vars": { "APP_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000" },
+  // LG-02: Worker logs and traces may never carry mail content, so observability stays off.
+  "observability": { "enabled": false },
+  // Production. Reached ONLY through the service binding MAIL_API of the Worker `unlisted-site`
+  // (https://unlistd.xyz/mail/api/* with the /mail prefix stripped), so: no routes, no workers.dev, no preview URLs
+  // (CF-Connecting-IP must come from Cloudflare's edge, not from a caller). The name must stay `private-mail-api` (binding target).
+  // Non-inheritable keys are repeated on purpose. The mail-server address and all secrets are NOT here (static guard in
+  // tests/security/stalwart-tls-guard.test.ts): they are set with `wrangler secret put`, see infrastructure/production/README.md.
+  // Deploy: wrangler deploy --env production
+  "env": {
+    "production": {
+      "name": "private-mail-api",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": { "APP_ORIGIN": "https://unlistd.xyz", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000", "PASSWORD_HASHER": "gateway" },
+      "observability": { "enabled": false },
+    },
+  },
+}

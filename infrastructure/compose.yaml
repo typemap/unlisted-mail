@@ -1,0 +1,60 @@
+# Local development stack: Stalwart (mail server) + Mailpit (outbound sink).
+# Local only. Every published port is bound to 127.0.0.1. Host port 8080 is never published.
+# Start: docker compose -f infrastructure/compose.yaml up -d --wait
+# See infrastructure/README.md.
+name: private-mail
+
+services:
+  stalwart:
+    image: stalwartlabs/stalwart:v1.2.4
+    restart: unless-stopped
+    hostname: mail.localhost
+    # No STALWART_RECOVERY_ADMIN here, on purpose. While the server is unconfigured it prints a
+    # one-time temporary administrator password to its log; bootstrap.mjs reads it from there.
+    environment:
+      # Probed with curl -k (self-signed dev certificate). The image falls back to the
+      # container-internal plain HTTP listener (8080, never published) while unconfigured.
+      STALWART_HEALTHCHECK_URL: https://127.0.0.1:443/healthz/live
+    ports:
+      - "127.0.0.1:18443:443" # HTTPS: JMAP, management API
+      - "127.0.0.1:2525:25" # SMTP inbound (MX role)
+      - "127.0.0.1:2587:587" # SMTP submission (STARTTLS, auth required)
+      - "127.0.0.1:2993:993" # IMAPS
+    volumes:
+      - stalwart-etc:/etc/stalwart
+      - stalwart-data:/var/lib/stalwart
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsSk "$$STALWART_HEALTHCHECK_URL" || curl -fsS http://127.0.0.1:8080/healthz/live || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      mailsink:
+        condition: service_healthy
+    networks:
+      - mail
+
+  # Mailpit: accepts any message on 1025 and never relays it anywhere. It is the only
+  # destination for non-local recipients (Stalwart Relay route, see bootstrap.mjs).
+  mailsink:
+    image: axllent/mailpit:v1.35.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18025:8025" # Mailpit web UI and API
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    networks:
+      - mail
+
+volumes:
+  stalwart-etc:
+  stalwart-data:
+
+networks:
+  mail:
+    name: private-mail-net

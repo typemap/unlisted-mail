@@ -1,0 +1,2 @@
+ALTER TABLE "mailboxes" ADD COLUMN "display_name" text;--> statement-breakpoint
+ALTER TABLE "mailboxes" ADD CONSTRAINT "mailboxes_display_name_ck" CHECK ("mailboxes"."display_name" IS NULL OR length("mailboxes"."display_name") BETWEEN 1 AND 100);
