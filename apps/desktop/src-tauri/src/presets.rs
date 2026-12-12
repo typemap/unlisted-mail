@@ -20,7 +20,7 @@ pub fn provider_for_domain(domain: &str) -> Provider {
         d if d == "yahoo.com" || d.starts_with("yahoo.") || d == "ymail.com" => Provider::Yahoo,
         "icloud.com" | "me.com" | "mac.com" => Provider::Icloud,
         "fastmail.com" | "fastmail.fm" | "messagingengine.com" => Provider::Fastmail,
-        "unlistd.xyz" => Provider::Unlisted,
+        d if crate::unlisted::is_unlisted_domain(d) => Provider::Unlisted,
         _ => Provider::Custom,
     }
 }
@@ -107,11 +107,15 @@ mod tests {
             ("a@me.com", Provider::Icloud),
             ("a@fastmail.com", Provider::Fastmail),
             ("a@unlistd.xyz", Provider::Unlisted),
+            ("a@doxer.vip", Provider::Unlisted),
+            ("a@e-girl.wtf", Provider::Unlisted),
         ] {
             assert_eq!(provider_for_domain(&domain_of(e).unwrap()), p, "{e}");
             assert!(preset(e).is_some(), "{e}");
         }
         assert!(preset("a@example.org").is_none());
+        assert!(preset("a@sub.doxer.vip").is_none(), "no subdomains");
+        assert_eq!(preset("a@popstar.bio").unwrap().account_type, AccountType::Unlisted);
     }
 
     #[test]

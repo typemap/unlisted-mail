@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { CaretDown, Check, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { ApiError } from "../api/client";
 import { sessionKey } from "../api/auth";
 import {
@@ -50,8 +50,14 @@ export function usernameRuleError(u: string, cfg: RegisterConfig["username"]): s
   return null;
 }
 
-function useAvailability(username: string, cfg: RegisterConfig["username"] | undefined): Availability {
+function useAvailability(
+  username: string,
+  domain: string,
+  cfg: RegisterConfig["username"] | undefined,
+): Availability {
   const [result, setResult] = useState<{ value: string; a: Availability } | null>(null);
+  // The answer belongs to the whole address: a new domain invalidates it and triggers a re-check.
+  const key = `${username}@${domain}`;
   const rule = cfg && username ? usernameRuleError(username, cfg) : null;
 
   useEffect(() => {
@@ -60,13 +66,13 @@ function useAvailability(username: string, cfg: RegisterConfig["username"] | und
     const timer = window.setTimeout(() => {
       const ruleErr = usernameRuleError(username, cfg);
       if (ruleErr) {
-        setResult({ value: username, a: { kind: "invalid", message: ruleErr } });
+        setResult({ value: key, a: { kind: "invalid", message: ruleErr } });
         return;
       }
-      checkUsername(username, ctrl.signal).then(
+      checkUsername(username, domain, ctrl.signal).then(
         (r) =>
           setResult({
-            value: username,
+            value: key,
             a: r.available
               ? { kind: "available" }
               : r.reason === "invalid"
@@ -75,7 +81,7 @@ function useAvailability(username: string, cfg: RegisterConfig["username"] | und
           }),
         (e: unknown) => {
           if (e instanceof DOMException && e.name === "AbortError") return;
-          setResult({ value: username, a: { kind: "error" } });
+          setResult({ value: key, a: { kind: "error" } });
         },
       );
     }, AVAILABILITY_DEBOUNCE_MS);
@@ -83,10 +89,10 @@ function useAvailability(username: string, cfg: RegisterConfig["username"] | und
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [username, cfg]);
+  }, [username, domain, key, cfg]);
 
   if (!username) return { kind: "idle" };
-  if (result?.value === username) return result.a;
+  if (result?.value === key) return result.a;
   return rule ? { kind: "rule" } : { kind: "checking" };
 }
 
@@ -99,6 +105,10 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
     staleTime: 5 * 60_000,
   });
   const cfg = config.data;
+
+  const domains = cfg ? domainList(cfg) : [];
+  const [chosenDomain, setChosenDomain] = useState<string | null>(null);
+  const domain = chosenDomain && domains.includes(chosenDomain) ? chosenDomain : (domains[0] ?? "");
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -114,7 +124,7 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
   const noteId = useId();
   const termsId = useId();
 
-  const availability = useAvailability(username, cfg?.username);
+  const availability = useAvailability(username, domain, cfg?.username);
   const minLength = cfg?.password.minLength ?? 12;
   const formValid =
     availability.kind === "available" && passwordsValid(password, confirm, minLength) && terms;
@@ -139,6 +149,7 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
         try {
           res = await postRegister({
             username,
+            domain,
             password,
             acceptTerms: true,
             challenge: ticket.challenge,
@@ -159,6 +170,11 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
       if (e instanceof PowCancelled || (e instanceof DOMException && e.name === "AbortError")) return;
       if (e instanceof ApiError && e.status === 429) {
         start(e.retryAfter ?? FALLBACK_RETRY_SECONDS);
+      } else if (e instanceof ApiError && e.code === "invalid_domain") {
+        // The list changed under us: reload it so the picker only offers valid domains.
+        setChosenDomain(null);
+        void queryClient.invalidateQueries({ queryKey: registerConfigKey });
+        setError(registerErrorText(e));
       } else if (e instanceof ApiError && e.code === "registration_closed") {
         void queryClient.invalidateQueries({ queryKey: registerConfigKey });
       } else {
@@ -186,7 +202,7 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
 
   if (result) {
     return (
-      <AuthShell aside="register">
+      <AuthShell aside="register" domain={result.mailbox.address.split("@")[1] ?? domain}>
         <RecoveryPhraseStep
           words={result.recoveryPhrase}
           address={result.mailbox.address}
@@ -240,7 +256,7 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
   const usernameInvalid = ["taken", "reserved", "invalid"].includes(availability.kind);
 
   return (
-    <AuthShell aside="register" domain={cfg.domain}>
+    <AuthShell aside="register" domain={domain}>
       <AuthHeader title="Create your account">
         Already have an account?{" "}
         <a href="#/" onClick={(e) => (e.preventDefault(), goToLogin())} className={linkClass}>
@@ -267,7 +283,13 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
             readOnly={submitting}
             aria-describedby={noteId}
             invalid={usernameInvalid}
-            suffix={`@${cfg.domain}`}
+            suffix={
+              domains.length > 1 ? (
+                <DomainPicker domains={domains} value={domain} onChange={setChosenDomain} disabled={submitting} />
+              ) : (
+                `@${domain}`
+              )
+            }
           />
           <p id={noteId} aria-live="polite" className="m-0 flex min-h-4 items-start gap-1.5 text-xs">
             <AvailabilityNote a={availability} cfg={cfg} />
@@ -356,6 +378,45 @@ export function RegisterScreen({ onPhraseShown }: { onPhraseShown: (shown: boole
         </div>
       </form>
     </AuthShell>
+  );
+}
+
+/** The selectable mail domains; the first is the default. Older servers send only `domain`. */
+export function domainList(cfg: RegisterConfig): string[] {
+  const list = cfg.domains?.length ? cfg.domains : [cfg.domain];
+  return [...new Set(list)];
+}
+
+/** Native select: keyboard, screen reader and mobile pickers for free. Sits in the field group as its suffix. */
+function DomainPicker({
+  domains,
+  value,
+  onChange,
+  disabled,
+}: {
+  domains: string[];
+  value: string;
+  onChange: (d: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <span className="relative flex items-center">
+      <select
+        aria-label="Domain"
+        name="domain"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-full max-w-[11.5rem] cursor-pointer appearance-none truncate bg-transparent py-0 pl-3 pr-8 text-sm text-fg-2 outline-none! hover:text-fg disabled:cursor-default"
+      >
+        {domains.map((d) => (
+          <option key={d} value={d}>
+            @{d}
+          </option>
+        ))}
+      </select>
+      <CaretDown size={12} weight="bold" aria-hidden="true" className="pointer-events-none absolute right-3 text-fg-3" />
+    </span>
   );
 }
 

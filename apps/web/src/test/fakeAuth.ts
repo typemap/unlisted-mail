@@ -12,8 +12,17 @@ const WORDS = [
   "meadow", "nectar", "orchid", "pebble", "quartz", "river", "saddle", "thunder", "umbra", "velvet", "willow", "yonder",
 ];
 
+export const DEFAULT_DOMAINS = [
+  "unlistd.xyz", "bloodwall.fun", "crimeteam.co", "cuturself.lol", "doxer.vip",
+  "e-girl.wtf", "feds.ceo", "larper.vip", "popstar.bio",
+];
+
 export interface FakeAuthOptions {
   open?: boolean;
+  /** Mail domains offered at sign-up, first = default. */
+  domains?: string[];
+  /** Omit `domains` from the config, like a server that predates multi-domain. */
+  legacyConfig?: boolean;
   difficulty?: number;
   taken?: string[];
   reserved?: string[];
@@ -26,12 +35,15 @@ export interface FakeAuthOptions {
 export interface FakeAuth {
   handler: Handler;
   accounts: Map<string, { password: string; phrase: string[] }>;
+  /** Live list of accepted domains; mutate to simulate the server list changing. */
+  domains: string[];
   challengesIssued: () => number;
   isLoggedIn: () => boolean;
 }
 
 
 export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
+  const domains = [...(opts.domains ?? DEFAULT_DOMAINS)];
   const difficulty = opts.difficulty ?? 8;
   const accounts = new Map<string, { password: string; phrase: string[] }>();
   const challenges = new Map<string, { used: boolean }>();
@@ -56,7 +68,8 @@ export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
     if (path === "/auth/register/config" && c.method === "GET") {
       return Response.json({
         open: opts.open ?? true,
-        domain: "unlistd.xyz",
+        domain: domains[0],
+        ...(opts.legacyConfig ? {} : { domains }),
         username: { min: 3, max: 32, pattern: "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
         password: { minLength: 12 },
         pow: { algorithm: "sha256-leading-zero-bits" },
@@ -64,11 +77,13 @@ export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
     }
     if (path === "/auth/register/username") {
       const u = (url.searchParams.get("u") ?? "").toLowerCase();
+      const d = url.searchParams.get("d") ?? domains[0]!;
+      if (!domains.includes(d)) return err(400, "invalid_domain");
       if (!/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(u) || u.length < 3 || u.length > 32) {
         return Response.json({ available: false, reason: "invalid" });
       }
       if (opts.reserved?.includes(u)) return Response.json({ available: false, reason: "reserved" });
-      if (opts.taken?.includes(u) || accounts.has(`${u}@unlistd.xyz`)) {
+      if (opts.taken?.includes(u) || accounts.has(`${u}@${d}`)) {
         return Response.json({ available: false, reason: "taken" });
       }
       return Response.json({ available: true });
@@ -84,11 +99,13 @@ export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
       // Mirrors the API's strict zod body (apps/worker/src/routes/register.ts): counter is a decimal string.
       if (typeof body.counter !== "string" || typeof body.challenge !== "string") return err(400, "invalid_request");
       const username = String(body.username ?? "");
+      const domain = body.domain === undefined ? domains[0]! : String(body.domain);
+      if (!domains.includes(domain)) return err(400, "invalid_domain");
       const password = String(body.password ?? "");
       if (body.acceptTerms !== true) return err(400, "terms_required");
       if (!/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(username) || username.length < 3) return err(400, "invalid_username");
       if (opts.reserved?.includes(username)) return err(409, "username_reserved");
-      if (opts.taken?.includes(username) || accounts.has(`${username}@unlistd.xyz`)) return err(409, "username_taken");
+      if (opts.taken?.includes(username) || accounts.has(`${username}@${domain}`)) return err(409, "username_taken");
       if (password.length < 12) return err(400, "weak_password");
       const ch = challenges.get(String(body.challenge));
       if (!ch) return err(400, "pow_invalid");
@@ -103,7 +120,7 @@ export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
         new TextEncoder().encode(`${String(body.challenge)}:${String(body.counter)}`),
       );
       if (leadingZeroBits(new Uint8Array(digest)) < difficulty) return err(400, "pow_invalid");
-      const address = `${username}@unlistd.xyz`;
+      const address = `${username}@${domain}`;
       const phrase = nextPhrase();
       accounts.set(address, { password, phrase });
       loggedIn = true;
@@ -131,5 +148,5 @@ export function createFakeAuth(opts: FakeAuthOptions = {}): FakeAuth {
     return err(404, "not_found");
   };
 
-  return { handler, accounts, challengesIssued: () => issued, isLoggedIn: () => loggedIn };
+  return { handler, accounts, domains, challengesIssued: () => issued, isLoggedIn: () => loggedIn };
 }

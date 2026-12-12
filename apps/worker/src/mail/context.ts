@@ -28,10 +28,24 @@ export function registrationQuotaBytes(env: Pick<Env, "REGISTRATION_QUOTA_BYTES"
   return Number.isSafeInteger(n) && n >= MIN_QUOTA_BYTES && n <= MAX_QUOTA_BYTES ? n : DEFAULT_REGISTRATION_QUOTA_BYTES;
 }
 
-/** The domain of self-registered mailboxes (REGISTRATION_DOMAIN, default unlistd.xyz), lower-case. */
-export function registrationDomain(env: Pick<Env, "REGISTRATION_DOMAIN">): string {
-  const v = env.REGISTRATION_DOMAIN?.trim().toLowerCase();
-  return v && isValidDomainName(v) ? v : REGISTRATION_DOMAIN_DEFAULT;
+/**
+ * the domains self-registered mailboxes can use (REGISTRATION_DOMAINS, comma separated; falls back to
+ * REGISTRATION_DOMAIN, then unlistd.xyz). Lower-cased, invalid entries dropped, de-duplicated; the first is the default.
+ */
+export function registrationDomains(env: Pick<Env, "REGISTRATION_DOMAIN" | "REGISTRATION_DOMAINS">): string[] {
+  const list = (env.REGISTRATION_DOMAINS ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter((d) => d !== "" && isValidDomainName(d));
+  const unique = [...new Set(list)];
+  if (unique.length > 0) return unique;
+  const single = env.REGISTRATION_DOMAIN?.trim().toLowerCase();
+  return [single && isValidDomainName(single) ? single : REGISTRATION_DOMAIN_DEFAULT];
+}
+
+/** The default registration domain (the first of registrationDomains). */
+export function registrationDomain(env: Pick<Env, "REGISTRATION_DOMAIN" | "REGISTRATION_DOMAINS">): string {
+  return registrationDomains(env)[0] ?? REGISTRATION_DOMAIN_DEFAULT;
 }
 
 /**
@@ -73,5 +87,6 @@ export async function getMail(c: Context<AppEnv>): Promise<MailContext> {
     publicDailyRecipientsGlobal: cap(c.env.PUBLIC_DAILY_RCPT_GLOBAL, 5000),
     registrationQuotaBytes: registrationQuotaBytes(c.env),
     registrationDomain: registrationDomain(c.env),
+    registrationDomains: registrationDomains(c.env),
   };
 }

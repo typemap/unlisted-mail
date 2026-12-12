@@ -137,8 +137,11 @@ const PRESETS: Record<string, { provider: Provider; imap: string; smtp: string; 
   "yahoo.com": { provider: "yahoo", imap: "imap.mail.yahoo.com", smtp: "smtp.mail.yahoo.com", note: "Yahoo needs an app password for third-party mail apps." },
   "icloud.com": { provider: "icloud", imap: "imap.mail.me.com", smtp: "smtp.mail.me.com", note: "iCloud Mail needs an app-specific password from your Apple ID settings." },
   "fastmail.com": { provider: "fastmail", imap: "imap.fastmail.com", smtp: "smtp.fastmail.com", note: "Fastmail needs an app password with IMAP and SMTP access." },
-  "unlistd.xyz": { provider: "unlisted", imap: "", smtp: "", note: "Sign in with your unlisted password" },
 };
+
+/** Every unlisted domain (mirrors DOMAINS in src-tauri/src/unlisted/mod.rs). */
+for (const d of ["unlistd.xyz", "bloodwall.fun", "crimeteam.co", "cuturself.lol", "doxer.vip", "e-girl.wtf", "feds.ceo", "larper.vip", "popstar.bio"])
+  PRESETS[d] = { provider: "unlisted", imap: "", smtp: "", note: "Sign in with your unlisted password" };
 
 /** Mock credentials for unlisted sign-in. Not secrets: demo data only. */
 const UNLISTED_PASSWORD = "correct horse battery staple";

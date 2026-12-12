@@ -7,7 +7,7 @@
   "preview_urls": false,
   "dev": { "ip": "127.0.0.1", "port": 8787, "local_protocol": "http" },
   // Non-secret vars only. Secrets (DATABASE_URL, STALWART_*, CREDENTIAL_WRAP_KEY) go in ./.dev.vars (next to this file, gitignored).
-  "vars": { "APP_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000" },
+  "vars": { "REGISTRATION_DOMAINS": "unlistd.xyz,bloodwall.fun,crimeteam.co,cuturself.lol,doxer.vip,e-girl.wtf,feds.ceo,larper.vip,popstar.bio", "APP_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000" },
   // LG-02: Worker logs and traces may never carry mail content, so observability stays off.
   "observability": { "enabled": false },
   // Production. Reached ONLY through the service binding MAIL_API of the Worker `unlisted-site`
@@ -21,7 +21,7 @@
       "name": "private-mail-api",
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ORIGIN": "https://unlistd.xyz", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000", "PASSWORD_HASHER": "gateway" },
+      "vars": { "APP_ORIGIN": "https://unlistd.xyz", "SEND_DAILY_RECIPIENTS": "500", "SEND_DAILY_RECIPIENTS_PER_USER": "1000", "MAX_DOMAINS_PER_USER": "10", "MAX_MAILBOXES_PER_USER": "50", "MAX_ALIASES_PER_USER": "200", "REGISTRATION_OPEN": "true", "REGISTRATION_DOMAIN": "unlistd.xyz", "REGISTRATION_DOMAINS": "unlistd.xyz,bloodwall.fun,crimeteam.co,cuturself.lol,doxer.vip,e-girl.wtf,feds.ceo,larper.vip,popstar.bio", "REGISTER_POW_BITS": "20", "NEW_ACCOUNT_DAYS": "7", "NEW_ACCOUNT_MAX_RCPT_PER_MSG": "10", "NEW_ACCOUNT_DAILY_RCPT": "30", "USER_DAILY_RCPT": "200", "PUBLIC_DAILY_RCPT_GLOBAL": "5000", "REGISTRATION_QUOTA_BYTES": "262144000", "PASSWORD_HASHER": "gateway" },
       "observability": { "enabled": false },
     },
   },

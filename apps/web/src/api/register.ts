@@ -3,7 +3,10 @@ import type { SessionUser } from "./auth";
 
 export interface RegisterConfig {
   open: boolean;
+  /** Default domain (= domains[0]). */
   domain: string;
+  /** Selectable mail domains, first = default. Absent on older servers: use [domain]. */
+  domains?: string[];
   username: { min: number; max: number; pattern: string };
   password: { minLength: number };
   pow: { algorithm: "sha256-leading-zero-bits" };
@@ -24,6 +27,8 @@ export interface PowChallengeResponse {
 
 export interface RegisterInput {
   username: string;
+  /** Omitted = the default domain. */
+  domain?: string;
   password: string;
   acceptTerms: true;
   challenge: string;
@@ -41,8 +46,8 @@ export const registerConfigKey = ["auth", "register", "config"] as const;
 export const fetchRegisterConfig = (signal?: AbortSignal) =>
   api<RegisterConfig>("/auth/register/config", { signal, skipUnauthenticatedHandler: true });
 
-export const checkUsername = (u: string, signal?: AbortSignal) =>
-  api<UsernameCheck>(`/auth/register/username?u=${encodeURIComponent(u)}`, {
+export const checkUsername = (u: string, domain: string, signal?: AbortSignal) =>
+  api<UsernameCheck>(`/auth/register/username?u=${encodeURIComponent(u)}&d=${encodeURIComponent(domain)}`, {
     signal,
     skipUnauthenticatedHandler: true,
   });
@@ -81,6 +86,8 @@ export function registerErrorText(e: unknown): string {
       return "Registration is closed right now.";
     case "invalid_username":
       return "That username isn't valid. Use letters, numbers and . _ -";
+    case "invalid_domain":
+      return "That domain isn't available any more. Pick one from the list.";
     case "username_taken":
       return "That username is already taken.";
     case "username_reserved":

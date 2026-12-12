@@ -60,7 +60,7 @@ function Aside() {
       <h2 className="max-w-md text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em]">
         Mail that is <span className="text-[hsl(158_62%_68%)]">yours</span>, on your machine.
       </h2>
-      <p className="mt-3 max-w-md text-[0.9375rem] leading-relaxed text-[var(--aside-muted)]">One client for every account. Works with any IMAP provider and with your unlisted address.</p>
+      <p className="mt-3 max-w-md text-[0.9375rem] leading-relaxed text-[var(--aside-muted)]">One client for every account. Works with any IMAP provider, and with unlisted addresses on any unlisted domain.</p>
       <ul className="mt-9 max-w-md space-y-5">
         {items.map(({ icon: Ic, title, body }) => (
           <li key={title} className="flex gap-3.5">

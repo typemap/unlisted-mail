@@ -32,6 +32,7 @@ describe("GET /auth/register/config", () => {
     expect(await res.json()).toEqual({
       open: true,
       domain: "unlistd.xyz",
+      domains: ["unlistd.xyz"],
       username: { min: 3, max: 32, pattern: "^[a-z0-9](?:[a-z0-9]|[._-](?=[a-z0-9])){1,30}[a-z0-9]$" },
       password: { minLength: 12 },
       pow: { algorithm: "sha256-leading-zero-bits" },
@@ -40,7 +41,18 @@ describe("GET /auth/register/config", () => {
 
   it("reflects the kill switch and the configured domain", async () => {
     const res = await app.request("/api/v1/auth/register/config", undefined, { REGISTRATION_OPEN: "false", REGISTRATION_DOMAIN: "Example.org" });
-    expect(await res.json()).toMatchObject({ open: false, domain: "example.org" });
+    expect(await res.json()).toMatchObject({ open: false, domain: "example.org", domains: ["example.org"] });
+  });
+
+  it("lists REGISTRATION_DOMAINS (lower-cased, de-duplicated, invalid dropped); the first is the default", async () => {
+    const e = { REGISTRATION_DOMAINS: " Unlistd.xyz,feds.ceo,FEDS.ceo,not a domain,,e-girl.wtf", REGISTRATION_DOMAIN: "ignored.example" };
+    const res = await app.request("/api/v1/auth/register/config", undefined, e);
+    expect(await res.json()).toMatchObject({ domain: "unlistd.xyz", domains: ["unlistd.xyz", "feds.ceo", "e-girl.wtf"] });
+  });
+
+  it("falls back to the default when REGISTRATION_DOMAINS has no valid entry", async () => {
+    const res = await app.request("/api/v1/auth/register/config", undefined, { REGISTRATION_DOMAINS: "###, ,x" });
+    expect(await res.json()).toMatchObject({ domain: "unlistd.xyz", domains: ["unlistd.xyz"] });
   });
 });
 
@@ -51,6 +63,26 @@ describe("GET /auth/register/username", () => {
     expect(await q("bad name")).toEqual({ available: false, reason: "invalid" });
     expect(await q("x".repeat(100))).toEqual({ available: false, reason: "invalid" });
     expect(await (await app.request("/api/v1/auth/register/username", undefined, {})).json()).toEqual({ available: false, reason: "invalid" });
+  });
+});
+
+describe("registration domain choice", () => {
+  const multi: Env = { ...env, REGISTRATION_DOMAINS: "unlistd.xyz,feds.ceo" };
+  it("answers invalid for a domain outside the list on the username check", async () => {
+    const q = async (qs: string) => (await app.request(`/api/v1/auth/register/username?${qs}`, undefined, multi)).json();
+    expect(await q("u=alice.test&d=evil.example")).toEqual({ available: false, reason: "invalid" });
+    expect(await q("u=alice.test&d=")).toEqual({ available: false, reason: "invalid" });
+    expect(await q("u=a&d=feds.ceo")).toEqual({ available: false, reason: "invalid" });
+  });
+  it("rejects a domain outside the list on register with invalid_domain", async () => {
+    const res = await post("/auth/register", { ...valid, domain: "evil.example" }, multi);
+    expect([res.status, await errorCode(res)]).toEqual([400, "invalid_domain"]);
+    const notString = await post("/auth/register", { ...valid, domain: 5 }, multi);
+    expect(notString.status).toBe(400);
+  });
+  it("accepts a listed domain (case-insensitive) and then continues to the next check", async () => {
+    const res = await post("/auth/register", { ...valid, domain: "FEDS.ceo" }, multi);
+    expect(await errorCode(res)).toBe("pow_invalid"); // past the domain check, stopped by the proof of work
   });
 });
 

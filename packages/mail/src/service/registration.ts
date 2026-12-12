@@ -23,7 +23,7 @@ import { createMailbox } from "./mailboxes.js";
 
 const { users, mailboxes, domains, aliases } = schema;
 
-export type RegistrationErrorCode = "username_taken" | "username_reserved" | "upstream_unavailable" | "registration_unavailable" | "rate_limited";
+export type RegistrationErrorCode = "username_taken" | "username_reserved" | "upstream_unavailable" | "registration_unavailable" | "rate_limited" | "invalid_domain";
 
 export class RegistrationError extends Error {
   constructor(
@@ -37,6 +37,10 @@ export class RegistrationError extends Error {
 }
 
 export const registrationDomainOf = (ctx: Pick<MailContext, "registrationDomain">): string => (ctx.registrationDomain ?? REGISTRATION_DOMAIN_DEFAULT).toLowerCase();
+
+/** the accepted registration domains, lower-case; the first is the default. */
+export const registrationDomainsOf = (ctx: Pick<MailContext, "registrationDomain" | "registrationDomains">): string[] =>
+  ctx.registrationDomains && ctx.registrationDomains.length > 0 ? ctx.registrationDomains.map((d) => d.toLowerCase()) : [registrationDomainOf(ctx)];
 
 export type Availability = { available: true } | { available: false; reason: "taken" | "reserved" };
 
@@ -62,6 +66,8 @@ export interface RegisterAccountInput {
   username: string;
   password: string;
   ip: string | null;
+  /** one of the registration domains; defaults to the first. Anything else is rejected (invalid_domain). */
+  domain?: string | undefined;
 }
 
 export interface RegisteredAccount {
@@ -72,7 +78,9 @@ export interface RegisteredAccount {
 
 export async function registerAccount(ctx: MailContext, input: RegisterAccountInput): Promise<RegisteredAccount> {
   const { db } = ctx;
-  const domainName = registrationDomainOf(ctx);
+  const allowed = registrationDomainsOf(ctx);
+  const domainName = (input.domain ?? allowed[0] ?? registrationDomainOf(ctx)).toLowerCase();
+  if (!allowed.includes(domainName)) throw new RegistrationError("invalid_domain", "That domain is not available for registration");
   const [domain] = await db.select().from(domains).where(eq(domains.name, domainName)).limit(1);
   if (!domain || domain.provisionStatus !== "active" || !domain.stalwartId) {
     throw new RegistrationError("registration_unavailable", "Registration is not available");

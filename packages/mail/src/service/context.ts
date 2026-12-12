@@ -29,6 +29,8 @@ export interface MailContext extends AuthContext {
   readonly registrationQuotaBytes?: number | undefined;
   /** Domain that self-registered users get their mailbox on (default unlistd.xyz). */
   readonly registrationDomain?: string | undefined;
+  /** Every domain self-registration accepts (first = default). When absent, only `registrationDomain`. */
+  readonly registrationDomains?: readonly string[] | undefined;
 }
 
 export const DEFAULT_MAX_DOMAINS = 10;

@@ -12,7 +12,7 @@ export interface AuthFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const groupClass = (invalid: boolean | undefined) =>
-  `flex h-10 w-full items-stretch overflow-hidden rounded-[10px] border bg-app text-sm transition-colors duration-150 hover:border-fg-off has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1 has-[input:focus-visible]:outline-ring ${
+  `flex h-10 w-full items-stretch overflow-hidden rounded-[10px] border bg-app text-sm transition-colors duration-150 hover:border-fg-off has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1 has-[input:focus-visible]:outline-ring has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-1 has-[select:focus-visible]:outline-ring ${
     invalid ? "border-danger" : "border-line-strong/70"
   }`;
 
@@ -38,7 +38,11 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function A
         />
         {trailing}
         {suffix && (
-          <span className="flex select-none items-center border-l border-line-strong/70 bg-hover px-3 text-fg-3">
+          <span
+            className={`flex items-center border-l border-line-strong/70 bg-hover text-fg-3 ${
+              typeof suffix === "string" ? "select-none px-3" : ""
+            }`}
+          >
             {suffix}
           </span>
         )}

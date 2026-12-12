@@ -25,6 +25,8 @@ export interface Env {
   REGISTRATION_OPEN?: string;
   /** Domain of self-registered mailboxes. Default unlistd.xyz. */
   REGISTRATION_DOMAIN?: string;
+  /** Comma-separated registration domains, first = default. Falls back to REGISTRATION_DOMAIN, then unlistd.xyz. */
+  REGISTRATION_DOMAINS?: string;
   /** Proof-of-work difficulty in leading zero bits, clamped to 16..26. Default 20. */
   REGISTER_POW_BITS?: string;
   /** New-account send limits. Defaults: 7 days, 10 recipients per message, 30 recipients per 24 h. */

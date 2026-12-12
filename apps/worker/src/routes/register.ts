@@ -30,13 +30,14 @@ import { getAuth } from "../auth/context.js";
 import { clientIp, parseJson, userAgentFamily } from "../auth/request.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../errors.js";
-import { getMail, registrationDomain } from "../mail/context.js";
+import { getMail, registrationDomain, registrationDomains } from "../mail/context.js";
 
 const registerBody = z
   .object({
     username: z.string().min(1).max(64),
     password: z.string().min(1).max(1024),
     acceptTerms: z.boolean(),
+    domain: z.string().min(1).max(253).optional(),
     challenge: z.string().min(1).max(512),
     counter: z.string().min(1).max(15),
   })
@@ -86,6 +87,7 @@ registerRoutes.get("/auth/register/config", (c) =>
   c.json({
     open: isOpen(c),
     domain: registrationDomain(c.env),
+    domains: registrationDomains(c.env),
     username: { min: USERNAME_MIN, max: USERNAME_MAX, pattern: USERNAME_PATTERN_SOURCE },
     password: { minLength: MIN_PASSWORD_LENGTH },
     pow: { algorithm: POW_ALGORITHM },
@@ -95,12 +97,15 @@ registerRoutes.get("/auth/register/config", (c) =>
 registerRoutes.get("/auth/register/username", async (c) => {
   const raw = c.req.query("u") ?? "";
   const checked = raw.length <= 64 ? checkUsername(raw) : ({ ok: false, reason: "invalid" } as const);
+  const requested = c.req.query("d");
+  const domain = requested === undefined ? registrationDomain(c.env) : requested.trim().toLowerCase();
+  if (!registrationDomains(c.env).includes(domain)) return c.json({ available: false, reason: "invalid" });
   if (!checked.ok && checked.reason === "invalid") return c.json({ available: false, reason: "invalid" });
   const auth = await getAuth(c);
   const gate = await takeIpBudget(auth, "register:uname", clientIp(c), 30, 60_000);
   if (!gate.allowed) throw rateLimited(gate.retryAfterSeconds);
   if (!checked.ok) return c.json({ available: false, reason: "reserved" });
-  const result = await checkAvailability(auth.db, registrationDomain(c.env), checked.username);
+  const result = await checkAvailability(auth.db, domain, checked.username);
   return c.json(result.available ? { available: true } : { available: false, reason: result.reason });
 });
 
@@ -123,6 +128,8 @@ registerRoutes.post("/auth/register", async (c) => {
     if (checked.reason === "reserved") throw new ApiError(409, "username_reserved", "That username is not available");
     throw new ApiError(400, "invalid_username", "The username is not valid");
   }
+  const domain = body.domain === undefined ? registrationDomain(c.env) : body.domain.trim().toLowerCase();
+  if (!registrationDomains(c.env).includes(domain)) throw new ApiError(400, "invalid_domain", "That domain is not available for registration");
   if (body.acceptTerms !== true) throw new ApiError(400, "terms_required", "The terms must be accepted");
   assertPublicPassword(body.password);
 
@@ -139,7 +146,7 @@ registerRoutes.post("/auth/register", async (c) => {
   const mail = await getMail(c);
   let account;
   try {
-    account = await registerAccount(mail, { username: checked.username, password: body.password, ip });
+    account = await registerAccount(mail, { username: checked.username, password: body.password, ip, domain });
   } catch (e) {
     if (e instanceof RegistrationError) {
       switch (e.code) {
@@ -149,6 +156,8 @@ registerRoutes.post("/auth/register", async (c) => {
           throw new ApiError(409, "username_reserved", e.message);
         case "rate_limited":
           throw rateLimited(e.retryAfterSeconds ?? 60);
+        case "invalid_domain":
+          throw new ApiError(400, "invalid_domain", e.message);
         case "registration_unavailable":
           throw new ApiError(503, "registration_unavailable", e.message);
         case "upstream_unavailable":

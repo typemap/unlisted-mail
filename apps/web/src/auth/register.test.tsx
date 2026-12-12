@@ -128,6 +128,65 @@ describe("registration", () => {
     expect(await screen.findByRole("navigation", { name: "Mailboxes and folders" })).toBeInTheDocument();
   });
 
+  it("offers every domain, defaults to the first and re-checks availability when it changes", async () => {
+    const { fake, calls, user } = setup();
+    fake.accounts.set("carol@feds.ceo", { password: "x", phrase: [] });
+    renderWithClient(<AuthGate />);
+    const picker = await screen.findByRole("combobox", { name: "Domain" });
+    expect(within(picker).getAllByRole("option")).toHaveLength(9);
+    expect(picker).toHaveValue("unlistd.xyz");
+
+    await user.type(screen.getByLabelText("Username"), "carol");
+    expect(await screen.findByText("Available", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/auth/register/username?u=carol&d=unlistd.xyz")).toBe(true);
+
+    await user.selectOptions(picker, "feds.ceo");
+    expect(await screen.findByText("That username is taken.", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/auth/register/username?u=carol&d=feds.ceo")).toBe(true);
+
+    await user.selectOptions(picker, "popstar.bio");
+    expect(await screen.findByText("Available", {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it("sends the chosen domain on register and shows the full address on the phrase screen", async () => {
+    const { fake, calls, user } = setup();
+    renderWithClient(<AuthGate />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Domain" }), "doxer.vip");
+    await fillForm(user);
+    await screen.findByText("Available", {}, { timeout: 2000 });
+    await user.click(screen.getByLabelText(/I accept the/));
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Save your recovery phrase" }, { timeout: 5000 })).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/auth/register")!.body).toMatchObject({ username: "alice", domain: "doxer.vip" });
+    expect(fake.accounts.has("alice@doxer.vip")).toBe(true);
+    expect(screen.getAllByText(/alice@doxer\.vip/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a fixed suffix, no picker, for a server that sends only `domain`", async () => {
+    const { calls, user } = setup({ legacyConfig: true, domains: ["unlistd.xyz"] });
+    renderWithClient(<AuthGate />);
+    const field = await screen.findByLabelText("Username");
+    expect(screen.queryByRole("combobox", { name: "Domain" })).not.toBeInTheDocument();
+    expect(field.closest("div")).toHaveTextContent("@unlistd.xyz");
+    await user.type(field, "alice");
+    await screen.findByText("Available", {}, { timeout: 2000 });
+    expect(calls.some((c) => c.path === "/auth/register/username?u=alice&d=unlistd.xyz")).toBe(true);
+  });
+
+  it("handles invalid_domain on register: error shown, nothing created", async () => {
+    const { fake, user } = setup();
+    renderWithClient(<AuthGate />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Domain" }), "doxer.vip");
+    await fillForm(user);
+    await screen.findByText("Available", {}, { timeout: 2000 });
+    await user.click(screen.getByLabelText(/I accept the/));
+    // The list shrinks server-side between the form load and the submit.
+    fake.domains.splice(1);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText(/domain isn't available/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Save your recovery phrase" })).not.toBeInTheDocument();
+  });
+
   it("re-fetches the challenge and retries once on pow_expired", async () => {
     const { fake, calls, user } = setup({ failPowTimes: 1 });
     renderWithClient(<AuthGate />);
