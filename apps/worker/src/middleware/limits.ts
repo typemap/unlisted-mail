@@ -14,6 +14,8 @@ export const SESSION_LIMITS = {
   uploadPerMinute: 20,
   /** Admin `POST` routes (domains, verify, mailboxes, aliases, reconcile) per session per minute. */
   adminPostPerMinute: 30,
+  /** `/browser-sync` requests (any method) per USER per minute, all of the user's sessions together. */
+  browserSyncPerMinute: 60,
   /** Open `/jmap/events` streams per session (per isolate). */
   maxStreams: 5,
   /** Uploads in flight per session (per isolate). */
@@ -26,6 +28,13 @@ export type RateDecision = { allowed: true } | { allowed: false; retryAfterSecon
 export async function takeSessionRequest(c: Context<AppEnv>, scope: Extract<Scope, "jmap:req" | "upload:req" | "admin:req">, max: number): Promise<RateDecision> {
   const auth = await getAuth(c);
   const keyHash = await accountKeyHash(auth.sessionSecret, `${scope}:${c.get("session").id}`);
+  return consumeBudget(auth.db, auth.now(), { scope, keyHash, amount: 1, max, windowMs: 60_000 });
+}
+
+/** Like takeSessionRequest, but keyed on the session's USER, so opening more sessions does not raise the budget. Fails closed. */
+export async function takeUserRequest(c: Context<AppEnv>, scope: Extract<Scope, "sync:req">, max: number): Promise<RateDecision> {
+  const auth = await getAuth(c);
+  const keyHash = await accountKeyHash(auth.sessionSecret, `${scope}:${c.get("session").userId}`);
   return consumeBudget(auth.db, auth.now(), { scope, keyHash, amount: 1, max, windowMs: 60_000 });
 }
 

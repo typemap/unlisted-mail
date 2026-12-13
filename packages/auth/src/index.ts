@@ -13,4 +13,5 @@ export * from "./events.js";
 export * from "./users.js";
 export * from "./second-factor.js";
 export * from "./login.js";
+export * from "./browser-sync.js";
 export * from "./register/index.js";

@@ -35,7 +35,7 @@ describe("static guards", () => {
     expect(read("infrastructure", "stalwart", "common.mjs")).not.toMatch(/AllowedIp|ensureDevAllowedIps/);
     expect(read("infrastructure", "stalwart", "jmap-client.mjs")).not.toMatch(/AllowedIp/);
     expect(read("infrastructure", "stalwart", "bootstrap.mjs")).toMatch(/ensureDevAllowedIps/);
-    expect(read("infrastructure", "README.md")).toMatch(/Production must NOT have this/);
+    expect(read("infrastructure", "README.md")).toMatch(/Production must not have this/i);
   });
 
   it("migration 0002 is one additive, nullable column and the journal is strictly increasing", () => {
@@ -45,7 +45,7 @@ describe("static guards", () => {
     const whens = journal.entries.map((e) => e.when);
     expect(whens).toEqual([...whens].sort((a, b) => a - b));
     expect(new Set(whens).size).toBe(whens.length);
-    expect(journal.entries.at(-1)?.tag).toBe("0002_rate_limit_ticket");
+    expect(journal.entries.map((e) => e.tag)).toContain("0002_rate_limit_ticket"); // later migrations may follow; 0002 itself never changes
     expect(schema.rateLimits.ticket.notNull, "legacy rows have no ticket").toBe(false);
   });
 

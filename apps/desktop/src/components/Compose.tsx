@@ -126,7 +126,6 @@ export function Compose({ init }: { init: ComposeInit }) {
       }
     }
     // Fill once per compose instance.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const buildDraft = useCallback((): Draft => {

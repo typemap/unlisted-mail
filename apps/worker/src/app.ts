@@ -9,6 +9,7 @@ import { MAX_UPLOAD_BYTES, MailServiceError, type FetchLike } from "@pm/mail";
 import { csrf } from "./middleware/csrf.js";
 import { securityHeaders } from "./middleware/security-headers.js";
 import { authRoutes } from "./routes/auth.js";
+import { BROWSER_SYNC_BODY_BYTES, browserSyncRoutes } from "./routes/browser-sync.js";
 import { registerRoutes } from "./routes/register.js";
 import { health } from "./routes/health.js";
 import { JMAP_BODY_BYTES, jmapRoutes } from "./routes/jmap.js";
@@ -50,6 +51,7 @@ export interface CreateAppOptions {
 function bodyLimitFor(path: string): number {
   if (path.startsWith("/api/v1/jmap/upload/")) return MAX_UPLOAD_BYTES + 64 * 1024;
   if (path === "/api/v1/jmap") return JMAP_BODY_BYTES;
+  if (path === "/api/v1/browser-sync") return BROWSER_SYNC_BODY_BYTES;
   return MAX_BODY_BYTES;
 }
 
@@ -81,6 +83,7 @@ export function createApp(extra?: (app: ApiApp) => void, options: CreateAppOptio
   app.route("/", sessionRoutes);
   app.route("/", mailAdminRoutes);
   app.route("/", jmapRoutes);
+  app.route("/", browserSyncRoutes);
   extra?.(app);
 
   app.notFound((c) => c.json(errorBody("not_found", "Not found"), 404));

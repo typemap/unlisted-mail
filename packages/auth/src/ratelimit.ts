@@ -29,7 +29,7 @@ export const POLICIES = {
   secondFactor: { kind: "cap", max: 5 },
 } as const satisfies Record<string, Policy>;
 
-export type Scope = "login:account" | "login:acctip" | "login:ip" | "login:2fa" | "totp:confirm" | "jmap:req" | "upload:req" | "admin:req" | "send:budget" | "send:user" | "register:ip" | "register:global" | "register:pow" | "register:chal" | "register:uname" | "recover:acctip" | "recover:account" | "recover:ip" | "recover:success" | "send:public";
+export type Scope = "login:account" | "login:acctip" | "login:ip" | "login:2fa" | "totp:confirm" | "jmap:req" | "upload:req" | "admin:req" | "sync:req" | "send:budget" | "send:user" | "register:ip" | "register:global" | "register:pow" | "register:chal" | "register:uname" | "recover:acctip" | "recover:account" | "recover:ip" | "recover:success" | "send:public";
 
 export class RateLimitUnavailableError extends Error {
   constructor() {

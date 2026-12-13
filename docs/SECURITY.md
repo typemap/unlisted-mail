@@ -70,6 +70,19 @@ Requirements:
 | KM-10 | Key bundles carry a version; the client stores the highest seen and rejects lower ones. |
 | KM-11 | Crypto code ships with known-answer tests (section 8) and no custom primitives. The open design points in `docs/THREAT_MODEL.md` §9 need an independent cryptographic review before implementation. |
 
+### Browser sync (desktop browser)
+
+The Unlisted desktop browser can, if the user opts in, store its settings, bookmarks and history on the user's mail account (`/api/v1/browser-sync`, `docs/API_MAIL.md`). The server's part is storage only:
+
+| ID | Requirement |
+|---|---|
+| BS-01 | The browser encrypts before upload with XChaCha20-Poly1305. The key is derived on the client with Argon2id from the account password and the account address; the key is never sent to the server. The server stores the ciphertext as an opaque `bytea`, one row per user, and never decodes, parses or inspects it. |
+| BS-02 | The route checks only the session, CSRF, the per-user rate limit (60 per minute, fail closed), strict base64 and the size (4 MiB decoded). Writes are an atomic compare-and-set on a revision number. |
+| BS-03 | Nothing about the blob is logged: no content, no size, no revision tied to a user. |
+| BS-04 | Account deletion deletes the blob (`ON DELETE CASCADE`). Password change, reset and recovery do not: the new password derives a different key, so the client finds a blob it cannot decrypt and must handle it (re-upload or discard); the server cannot help, by design. |
+
+What this protects, stated honestly: a leaked database dump or backup, and an operator who only reads stored data, see ciphertext and its size and update time, nothing more. It does **not** protect against a compromised or malicious server: the password reaches the Worker at every login (it is hashed there or on the gateway), so an operator running modified code could capture it and derive the sync key from the password and the address. The key also depends on the account password, so a weak password weakens the encryption (Argon2id slows guessing, it does not prevent it). See `docs/THREAT_MODEL.md` R-17.
+
 ## 4. Authentication, sessions, CSRF, rate limiting
 
 Values marked "default" are the shipped defaults; the rest come from ARCH §7.
@@ -104,6 +117,7 @@ Applies to the Worker, the web app (console and error reporting), tests, CI, and
 | Subjects, From/To/Cc addresses, Message-ID | Metadata; not needed for diagnosis |
 | Passwords, passphrases, recovery keys, recovery codes, TOTP codes or secrets | Credentials |
 | Private keys, VK, cache key, wrapped bundles | Key material |
+| Browser sync blobs, their size or revision | Encrypted user data; size and timing are metadata |
 | Session tokens, cookies, `Authorization` headers, API keys, mailbox credentials, `CREDENTIAL_WRAP_KEY` | Secrets |
 | Full request or response bodies of `/api/*` and JMAP | May contain all of the above |
 | IP addresses (raw), full user-agent strings | No IP history is kept |

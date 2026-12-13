@@ -2,6 +2,7 @@
 
 Models the design in `docs/ARCHITECTURE.md`. It was written before implementation: "Mitigation" means the planned control, and a control counts as real only after a test for it has been run. Parts of the design (OpenPGP key vault, encrypted local cache, passkeys) are not built yet; see the implementation status in `docs/ARCHITECTURE.md`.
 Public self-registration was added after this model was written. Its main threats (bulk sign-ups, using new accounts to send spam, username squatting) are handled by proof of work, per-IP and global registration limits, a reserved-name list and stricter send limits for new accounts (`docs/API_MAIL.md`, Registration).
+Browser sync for the Unlisted desktop browser was added later as well: the Worker stores one client-encrypted blob per user (`/api/v1/browser-sync`). See AS-16, TH-BC-12, TH-BC-13 and R-17; the key derivation and its honest limits are in `docs/SECURITY.md` (Browser sync).
 References: `§n` = ARCHITECTURE section. `new` = control not yet in ARCHITECTURE; it must be added or the risk accepted. `F-nn` = finding in section 7. `Q-nn` = open question in section 8. `R-nn` = residual risk in section 6.
 Rating scale: Likelihood (L) and Impact (I) are Low / Medium / High. Likelihood assumes the production deployment described in §11; dev-only threats are marked "dev".
 This system does not provide anonymity. See sections 5 and 6.
@@ -25,6 +26,7 @@ This system does not provide anonymity. See sections 5 and 6.
 | AS-13 | Application code and served JS bundle | Repo, Worker assets | I |
 | AS-14 | Dev secrets: `.dev.vars`, Neon dev `DATABASE_URL`, Stalwart volumes | Local machine | C |
 | AS-15 | Availability of mail receipt and the client | Stalwart, Worker, Neon | A |
+| AS-16 | Browser sync blob (desktop browser settings, bookmarks, history), encrypted on the client | Neon `browser_sync` (ciphertext only); desktop browser (plaintext) | C, I |
 
 ## 2. Actors
 
@@ -89,6 +91,8 @@ S spoofing, T tampering, R repudiation, I information disclosure, D denial of se
 | TH-BC-09 | R | Neon admin edits `security_events` | L | M | Accepted (R-13) |
 | TH-BC-10 | I | IP-hash counters reversible by brute force (IPv4 space is small) | M | L | Keyed HMAC with rotating Worker secret, short TTL (F-10) |
 | TH-BC-11 | I | Dev Neon project holds non-synthetic data | M | M | Synthetic data only in dev (new) |
+| TH-BC-12 | I | Neon dump exposes browser sync blobs; offline guessing of the account password against them (the address is in `users.login`) | M | M | Client-side XChaCha20-Poly1305 under an Argon2id key from password and address; key never sent (`docs/SECURITY.md` BS-01). Strength is bounded by the password; accepted (R-17) |
+| TH-BC-13 | T | Neon write access replaces or rolls back a sync blob | L | M | AEAD rejects modified ciphertext; rollback to an older genuine blob is not detected by the server (the revision is server-controlled); client-side detection is the browser's job |
 
 ### 4.3 B→D (Worker to Stalwart)
 
@@ -161,6 +165,7 @@ S spoofing, T tampering, R repudiation, I information disclosure, D denial of se
 | User IP, user agent, request times | N | Y | P (salted IP hash with TTL; UA family; day-granular last seen) | P (Worker egress IP; client IP not seen, verify Q-05) | Y (IP, SNI, timing) |
 | Existence of domains, mailboxes, aliases | P (public DNS, exchanged addresses) | Y | Y | Y | P |
 | Contacts | N | C | C (with size) | N | N |
+| Browser sync blob | N | C (with size) | C (with size, revision, update time) | N | N |
 | Public keys | Y (public) | Y | Y | Y | N |
 | Private keys, VK, vault passphrase | N | C (wrapped bundle only) | C (wrapped bundle) | N | N |
 
@@ -189,6 +194,7 @@ Notes:
 | R-14 | Local dev machine malware | Out of project control | Accept; synthetic data only |
 | R-15 | Phishing and spoofing are only flagged by heuristics | Not decidable by software | Accept |
 | R-16 | Mail received before key registration, or before at-rest is verified working, is stored in plaintext and is not re-encrypted | Stalwart encrypts on append only | Mitigate with F-06 |
+| R-17 | Browser sync is end-to-end encrypted only against a passive server: the key is derived from the account password and address, and the password reaches the Worker (and the hashing gateway) at every login, so a compromised or malicious server running modified code can capture it and decrypt the blob. A database dump allows offline password guessing against the blob | Password-derived key chosen so that sync needs no extra secret | Accept; stated in `docs/SECURITY.md` (Browser sync). Protects against database leaks and a passive operator, not a compromised server |
 
 ## 7. Findings against ARCHITECTURE v1
 

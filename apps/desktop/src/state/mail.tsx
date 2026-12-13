@@ -230,7 +230,8 @@ export function MailProvider({ children }: { children: ReactNode }) {
               setAccounts((cur) => cur.map((x) => (x.id === e.accountId ? { ...x, status: e.status, ...(e.status === "ok" ? { lastSyncAt: new Date().toISOString() } : {}) } : x)));
               if (e.status === "ok") {
                 setProgress((p) => {
-                  const { [e.accountId]: _gone, ...rest } = p;
+                  const rest = { ...p };
+                  delete rest[e.accountId];
                   return rest;
                 });
               }

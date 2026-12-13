@@ -103,6 +103,24 @@ All under `/api/v1`. Public routes; POSTs need the same CSRF headers as login (`
 
 **Recovery limits.** A successful recovery does not refund the per-IP reservation, and an account can be recovered successfully at most 3 times per 24 h (429 `rate_limited`).
 
-**Role `user`.** Can use `/auth/*`, `/sessions`, `/devices`, `/jmap*` for the own mailbox. All of `domains`, `mailboxes` and `aliases` stay admin-only (403 `forbidden`).
+**Role `user`.** Can use `/auth/*`, `/sessions`, `/devices`, `/browser-sync`, `/jmap*` for the own mailbox. All of `domains`, `mailboxes` and `aliases` stay admin-only (403 `forbidden`).
 
 Variables (`wrangler.jsonc`, top level and `env.production`): `REGISTRATION_OPEN`, `REGISTRATION_DOMAIN`, `REGISTRATION_DOMAINS` (comma separated, lower-cased, first = default; falls back to `REGISTRATION_DOMAIN`, then `unlistd.xyz`; every listed domain also needs an active row in the `domains` table, otherwise register answers 503 `registration_unavailable`), `REGISTER_POW_BITS`, `NEW_ACCOUNT_DAYS`, `NEW_ACCOUNT_MAX_RCPT_PER_MSG`, `NEW_ACCOUNT_DAILY_RCPT`, `USER_DAILY_RCPT`, `PUBLIC_DAILY_RCPT_GLOBAL`, `REGISTRATION_QUOTA_BYTES`.
+
+## Browser sync (opt-in, end-to-end encrypted)
+
+Storage for the Unlisted desktop browser's settings, bookmarks and history. The browser encrypts everything before upload; the server stores one opaque blob per user and never decodes, parses or inspects it (see `docs/SECURITY.md`, Browser sync, for the key derivation and its limits).
+
+All under `/api/v1`, all need a session (`__Host-pm_session`); `PUT` and `DELETE` need the CSRF headers (`Origin` in `APP_ORIGIN`, `X-Requested-With: private-mail`). Errors use `{error:{code,message}}`.
+
+| Route | Answer |
+|---|---|
+| `GET /browser-sync` | 200 `{revision, updatedAt, data}`: `revision` integer >= 1, `updatedAt` ISO 8601 UTC, `data` standard base64 with padding and no line breaks. 404 `not_found` when nothing is stored. |
+| `PUT /browser-sync` | body `{baseRevision, data}` (`baseRevision` integer >= 0, `data` standard base64 with padding; no other keys) -> 200 `{revision, updatedAt}` with `revision = baseRevision + 1`. `baseRevision: 0` means "create, nothing stored yet". |
+| `DELETE /browser-sync` | 204, also when nothing was stored (idempotent). |
+
+**Compare-and-set.** The write is one SQL statement: `baseRevision: 0` inserts revision 1 only if the user has no row (`INSERT .. ON CONFLICT DO NOTHING`); any other value updates only if the stored revision still equals it (`UPDATE .. WHERE revision = baseRevision`). If it does not match (or `0` while a row exists, or `n > 0` while none exists), nothing is written and the answer is 409 `{error:{code:"conflict",message}, revision}` with the current revision at top level (0 when nothing is stored). Of several concurrent writers on the same base exactly one wins. The client then GETs, merges and retries with the new revision.
+
+**Errors.** 400 `invalid_request` (not JSON, wrong types, unknown keys, `baseRevision` outside 0..2147483646, `data` empty or not strict standard base64: only `A-Z a-z 0-9 + /`, length a multiple of 4, at most two trailing `=`; url-safe alphabet and whitespace are refused) · 413 `payload_too_large` (decoded blob over 4 MiB = 4194304 bytes, or a request body over the route's limit of 4/3 of that plus 64 KiB) · 409 `conflict` · 401 `unauthenticated` · 403 `csrf_origin` / `csrf_header` · 429 `rate_limited` with `Retry-After` (60 requests per minute per USER, all methods and all of the user's sessions together) · 503 `service_unavailable` when the counter store is down (fail closed).
+
+**Lifecycle.** Table `browser_sync` (migration `0005_browser_sync`): `user_id` primary key referencing `users` with `ON DELETE CASCADE`, `revision`, `data bytea`, `updated_at`. Deleting the account deletes the blob. Password change, password reset and `/auth/recover` leave it untouched: after a reset the old key no longer matches, and the client handles a blob it cannot decrypt (typically by offering to overwrite it). Nothing about the blob (content or size) is logged.
